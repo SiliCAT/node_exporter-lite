@@ -14,7 +14,9 @@ case "${TARGET_ARCH:-native}" in
     armv5)
         cross_gcc=$(cat /opt/armv5/compiler-path)
         test -x "$cross_gcc"
-        set -- --os:linux --cpu:arm \
+        set -- --os:linux --cpu:arm --listCmd:on \
+            --gcc.exe:"$cross_gcc" \
+            --gcc.linkerexe:"$cross_gcc" \
             --arm.linux.gcc.exe:"$cross_gcc" \
             --arm.linux.gcc.linkerexe:"$cross_gcc"
         cflags="-march=armv5te -marm -mfloat-abi=soft -flto"
