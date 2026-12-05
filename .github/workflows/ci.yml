@@ -3,7 +3,7 @@ name: Recipe build (T01)
 
 on:
   push:
-    branches: [main, t01-minimal]
+    branches: [main, t01-minimal, t01-armv5]
   workflow_dispatch:
 
 permissions:
@@ -16,7 +16,7 @@ jobs:
       fail-fast: false
       matrix:
         recipe: [minimal]
-        arch: [amd64, arm64]
+        arch: [amd64, arm64, armv5]
     steps:
       - uses: actions/checkout@v5
 
@@ -30,8 +30,13 @@ jobs:
           ARCH: ${{ matrix.arch }}
         run: |
           mkdir -p "dist/$RECIPE-$ARCH"
-          podman build --platform "linux/$ARCH" --target binary \
+          case "$ARCH" in
+            armv5) platform=linux/amd64 ;;
+            *) platform="linux/$ARCH" ;;
+          esac
+          podman build --platform "$platform" --target binary \
             --build-arg "RECIPE=$RECIPE" \
+            --build-arg "TARGET_ARCH=$ARCH" \
             -o "dist/$RECIPE-$ARCH" .
 
       - name: T01 build acceptance

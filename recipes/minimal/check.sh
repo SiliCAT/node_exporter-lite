@@ -9,18 +9,33 @@ test -f "$binary"
 test -s "$binary"
 test -x "$binary"
 case "$arch" in
-    amd64) expected='Advanced Micro Devices X86-64' ;;
-    arm64) expected='AArch64' ;;
+    amd64) expected='Advanced Micro Devices X86-64'; elf_class=ELF64 ;;
+    arm64) expected='AArch64'; elf_class=ELF64 ;;
+    armv5) expected='ARM'; elf_class=ELF32 ;;
     *) echo "Unsupported architecture: $arch" >&2; exit 1 ;;
 esac
 
 echo "[T01] ELF header"
 header=$(readelf -h "$binary")
 printf '%s\n' "$header"
-printf '%s\n' "$header" | grep -Eq 'Class:[[:space:]]+ELF64'
+printf '%s\n' "$header" | grep -Eq "Class:[[:space:]]+$elf_class[[:space:]]*$"
 printf '%s\n' "$header" | grep -Eq 'Data:.*little endian'
 printf '%s\n' "$header" | grep -Eq "Machine:[[:space:]]+$expected[[:space:]]*$"
 printf '%s\n' "$header" | grep -Eq 'Type:[[:space:]]+(EXEC|DYN)'
+
+if [ "$arch" = armv5 ]; then
+    echo "[T01.ARMv5] EABI and floating-point ABI"
+    printf '%s\n' "$header" | grep -Eq 'Flags:.*Version5 EABI'
+    printf '%s\n' "$header" | grep -Eq 'Flags:.*soft-float ABI'
+
+    echo "[T01.ARMv5] ARM build attributes"
+    attrs=$(readelf -A "$binary")
+    printf '%s\n' "$attrs"
+    printf '%s\n' "$attrs" | grep -Eq 'Tag_CPU_arch:[[:space:]]+v5TE[[:space:]]*$'
+    if printf '%s\n' "$attrs" | grep -Eq 'Tag_ABI_VFP_args:.*VFP registers|Tag_FP_arch:'; then
+        echo "Unexpected hardware floating-point attributes" >&2; exit 1
+    fi
+fi
 
 echo "[T01] Program headers"
 program=$(readelf -lW "$binary")
@@ -37,4 +52,4 @@ if printf '%s\n' "$dynamic" | grep -Fq '(NEEDED)'; then
 fi
 
 wc -c "$binary"
-echo "[PASS] T01: $arch ELF64, no interpreter or DT_NEEDED"
+echo "[PASS] T01: $arch $elf_class, no interpreter or DT_NEEDED"
