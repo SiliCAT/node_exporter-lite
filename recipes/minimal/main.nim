@@ -40,7 +40,7 @@ proc main() =
       stderr.writeLine("Unknown option: " & key)
       quit(1)
 
-  proc provideMetrics(): string =
+  proc provideMetrics(): string {.gcsafe.} =
     var m = initMetrics()
     collectVersion(m, exporterVersion)
     collectTextfiles(m, textfileDir)

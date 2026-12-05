@@ -1,7 +1,7 @@
 import std/[asynchttpserver, asyncdispatch, strutils]
 import ./lifecycle
 
-type MetricsProvider* = proc(): string {.closure.}
+type MetricsProvider* = proc(): string {.closure, gcsafe.}
 
 proc parseListenAddress*(value: string): (string, int) =
   var host, portText: string
@@ -32,7 +32,7 @@ proc serveMetrics*(address: string, port: int,
                                       ("X-Content-Type-Options", "nosniff")])
   let htmlHeaders = newHttpHeaders([("Content-Type", "text/html; charset=utf-8"),
                                    ("X-Content-Type-Options", "nosniff")])
-  proc cb(req: Request) {.async.} =
+  proc cb(req: Request) {.async, gcsafe.} =
     if req.reqMethod != HttpGet:
       await req.respond(Http405, "Method not allowed\n", textHeaders)
     else:
