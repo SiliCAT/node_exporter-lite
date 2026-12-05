@@ -30,3 +30,4 @@ esac
 "$gcc" --version
 "$gcc" -dumpmachine
 printf '%s\n' "$gcc" > "$prefix/compiler-path"
+printf '%s %s\n' "$archive" "$sha256" > "$prefix/toolchain-id"

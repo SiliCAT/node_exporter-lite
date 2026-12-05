@@ -5,6 +5,11 @@ on:
   push:
     branches: [main, t01-minimal, t01-armv5]
   workflow_dispatch:
+    inputs:
+      armv5_diagnostics:
+        description: 'Collect full ARMv5 linker and attribute diagnostics'
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -29,6 +34,7 @@ jobs:
         env:
           RECIPE: ${{ matrix.recipe }}
           ARCH: ${{ matrix.arch }}
+          ARMV5_DIAGNOSTICS: ${{ inputs.armv5_diagnostics && '1' || '0' }}
         run: |
           mkdir -p "dist/$RECIPE-$ARCH"
           case "$ARCH" in
@@ -38,6 +44,7 @@ jobs:
           podman build --platform "$platform" --target binary \
             --build-arg "RECIPE=$RECIPE" \
             --build-arg "TARGET_ARCH=$ARCH" \
+            --build-arg "ARMV5_DIAGNOSTICS=$ARMV5_DIAGNOSTICS" \
             -o "dist/$RECIPE-$ARCH" .
 
       - name: T01 build acceptance

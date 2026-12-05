@@ -32,15 +32,19 @@ if [ "$arch" = armv5 ]; then
     echo "[T01.ARMv5] ARM build attributes"
     attrs=$(readelf -A "$binary")
     printf '%s\n' "$attrs"
-    if ! printf '%s\n' "$attrs" | grep -Eq 'Tag_CPU_arch:[[:space:]]+v5TE[[:space:]]*$'; then
-        echo "[FAIL] CPU attribute is not exactly ARMv5TE" >&2
+    proof="$(dirname "$binary")/armv5-admission.log"
+    digest=$(sha256sum "$binary" | cut -d ' ' -f 1)
+    if [ -f "$proof" ]; then cat "$proof"; fi
+    if ! printf '%s\n' "$attrs" | grep -Eq 'Tag_CPU_arch:[[:space:]]+v5TEJ[[:space:]]*$' ||
+       ! printf '%s\n' "$attrs" | grep -Eq 'Tag_THUMB_ISA_use:[[:space:]]+Thumb-2[[:space:]]*$' ||
+       [ ! -f "$proof" ] ||
+       ! grep -Fxq 'Toolchain: armv5-eabi--musl--stable-2025.08-1.tar.xz 8cdb4ad70c6b5a66427fa3315fe3ddde1c19c90232674dec59045e04d2a36cf1' "$proof" ||
+       ! grep -Fxq "Binary SHA256: $digest" "$proof" ||
+       ! grep -Fxq '[PASS] ARMv5 reviewed toolchain exception' "$proof"; then
+        echo "[FAIL] ARMv5 reviewed exception proof absent or inconsistent" >&2
         attr_failed=1
     fi
-    if printf '%s\n' "$attrs" | grep -Eq 'Tag_THUMB_ISA_use:.*Thumb-2'; then
-        echo "[FAIL] Thumb-2 attribute requires investigation" >&2
-        attr_failed=1
-    fi
-    if printf '%s\n' "$attrs" | grep -Eq 'Tag_ABI_VFP_args:.*VFP registers|Tag_FP_arch:'; then
+    if printf '%s\n' "$attrs" | grep -Eq 'Tag_ABI_VFP_args:.*VFP registers|Tag_FP_arch:|Tag_Advanced_SIMD_arch:'; then
         echo "[FAIL] Unexpected hardware floating-point attributes" >&2
         attr_failed=1
     fi

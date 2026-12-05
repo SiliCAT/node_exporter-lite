@@ -2,7 +2,7 @@
 
 > 一个以最小公共框架为基础、以 Collector 为业务单元、以 Recipe 为装配清单的轻量级 Prometheus Exporter 构建项目。
 
-**当前阶段：设计基线已确定，Minimal Recipe 尚待实现及验收。**
+**当前阶段：Minimal Recipe 已实现；amd64 / arm64 T01 已通过，ARMv5 已取得 SandPlug 实机运行证据，正式准入规则进入回归验收。T02–T07 完整验收尚未完成。**
 
 ## 1. 项目定位
 
@@ -71,7 +71,7 @@ Core 接收配方装配好的采集函数，不反向导入具体 Collector。�
 
 ### 3.3 Recipe — 产物装配定义
 
-每个配方定义所需 Collector、目标架构、编译与链接方式、产物及验收规则。
+每个配方定义所需 Collector、编译入口、产物及验收规则。Recipe 决定业务组成；Toolchain 决定目标架构、编译工具及 ABI 约束。两者可以组合复用。
 
 | 文件 | 职责 |
 | --- | --- |
@@ -82,7 +82,11 @@ Core 接收配方装配好的采集函数，不反向导入具体 Collector。�
 
 配方本身可以直接使用 Nim 的模块导入和普通函数调用，不需要另行发明配置语言。未导入且不被传递依赖的 Collector 不参与该配方的编译；实际裁剪效果由构建验收确认。
 
-### 3.4 运行模型
+### 3.4 Toolchain — 目标架构
+
+保留 amd64 原生与 arm64 容器内模拟编译通路；ARMv5TE 使用 amd64 容器内的固定 Bootlin musl 交叉工具链。工具链变更需单独验收，不以放宽 ELF 检查替代实机兼容性验证。详见 [ARMv5 准入与 SandPlug 实机基线](docs/armv5-admission.md)。
+
+### 3.5 运行模型
 
 Exporter 以前台 HTTP 服务进程持续运行，由外部进程管理器负责启停和重启。Prometheus 请求 `/metrics` 时触发采集，生成指标文本并返回；无请求时不主动采集。第一阶段不引入内部定时采集器、历史数据库、指标缓存或 daemonize 机制。
 
@@ -111,7 +115,7 @@ VERSION 用于验证程序原生指标生成能力；TEXTFILE 用于验证外部
 
 ### 4.2 目标运行接口
 
-以下是计划接口，不代表当前仓库已经实现。
+以下为 Minimal Recipe 的运行接口及目标行为；完整功能和边界验收仍以 T02–T07 为准。
 
 | 接口 | 目标行为 |
 | --- | --- |
@@ -143,6 +147,8 @@ node_exporter-lite/
 │       ├── main.nim
 │       ├── recipe.sh
 │       └── check.sh
+├── toolchains/           # 按目标架构引入专用工具链及准入检查
+├── docs/                 # 实机与构建验收记录
 ├── .github/workflows/
 ├── Containerfile
 ├── LICENSE
@@ -177,7 +183,7 @@ node_exporter-lite/
 | S3 | 完成构建、服务、指标、生命周期和裁剪验收。 |
 | S4 | 根据实际设备需求逐项积累 Collector，衍生设备配方。 |
 
-未来可以建立 QNAP、Raspberry Pi、IncusD 或其他设备的独立配方。它们不是第一阶段的交付内容；具体数据源和业务范围由各自的研究与实机验收确定。
+未来可以建立 QNAP、Raspberry Pi、IncusD、Pogoplug 或其他设备的独立配方。它们不是第一阶段的交付内容；具体数据源和业务范围由各自的研究与实机验收确定。
 
 修改 Core 时，首先回归 minimal，并评估对已存在配方的影响；修改单个 Collector 时，重点验收该业务及引用它的配方。
 

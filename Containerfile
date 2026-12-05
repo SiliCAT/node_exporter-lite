@@ -6,6 +6,7 @@ RUN apt-get update && \
 WORKDIR /app
 ARG RECIPE=minimal
 ARG TARGET_ARCH=native
+ARG ARMV5_DIAGNOSTICS=0
 COPY toolchains/ toolchains/
 RUN if [ "$TARGET_ARCH" = armv5 ]; then \
       DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends curl ca-certificates xz-utils && \
