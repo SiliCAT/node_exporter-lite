@@ -1,46 +1,60 @@
-name: CI
+name: Recipe build (T01)
 
 on:
   push:
-    branches: [ "main" ]
+    branches: [main, t01-minimal]
+  workflow_dispatch:
+
+permissions:
+  contents: read
 
 jobs:
-
   build:
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        recipe: [minimal]
+        arch: [amd64, arm64]
     steps:
+      - uses: actions/checkout@v5
 
-    - uses: actions/checkout@v5
+      - name: Set up QEMU
+        if: matrix.arch == 'arm64'
+        uses: docker/setup-qemu-action@v4
 
-    - name: Build
-      run: |
-        podman build --target binary -o . .
+      - name: Build recipe
+        env:
+          RECIPE: ${{ matrix.recipe }}
+          ARCH: ${{ matrix.arch }}
+        run: |
+          mkdir -p "dist/$RECIPE-$ARCH"
+          podman build --platform "linux/$ARCH" --target binary \
+            --build-arg "RECIPE=$RECIPE" \
+            -o "dist/$RECIPE-$ARCH" .
 
-    - name: Test help / usage
-      run: ./node_exporter --help| grep "Node Exporter Lite"
+      - name: T01 build acceptance
+        env:
+          RECIPE: ${{ matrix.recipe }}
+          ARCH: ${{ matrix.arch }}
+        run: |
+          set -o pipefail
+          sh "recipes/$RECIPE/check.sh" \
+            "dist/$RECIPE-$ARCH/node_exporter" "$ARCH" \
+            | tee "dist/$RECIPE-$ARCH/T01.log"
 
-    - name: Start Daemon
-      run: |
-          ./node_exporter --web.listen-address=:9101 & 
-          echo $! > exporter.pid
-          sleep 2
+      - name: Prepare artifact
+        env:
+          RECIPE: ${{ matrix.recipe }}
+          ARCH: ${{ matrix.arch }}
+        run: |
+          cp LICENSE "dist/$RECIPE-$ARCH/LICENSE"
+          cd "dist/$RECIPE-$ARCH"
+          sha256sum node_exporter LICENSE > checksums.txt
 
-    - name: Run test - normal output
-      run: |
-          curl -fs http://localhost:9101/metrics
-
-    - name: Run test - compressed output
-      run: |
-          curl --compressed -Is http://localhost:9101/metrics | grep -i "content-encoding: gzip"
-
-    - name: Run test - loadavg
-      run: |
-          curl --compressed -s http://localhost:9101/metrics | grep -E "node_load15 [0-9]\.[0-9]+"
-
-    - name: Stop Daemon
-      if: always()
-      run: |
-        if [ -f exporter.pid ]; then
-          kill $(cat exporter.pid)
-            echo "Daemon gestopt."
-        fi
+      - name: Upload artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: ${{ matrix.recipe }}-${{ matrix.arch }}
+          path: dist/${{ matrix.recipe }}-${{ matrix.arch }}/
+          if-no-files-found: error
