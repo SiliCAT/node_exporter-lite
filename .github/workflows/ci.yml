@@ -25,6 +25,7 @@ jobs:
         uses: docker/setup-qemu-action@v4
 
       - name: Build recipe
+        id: compile
         env:
           RECIPE: ${{ matrix.recipe }}
           ARCH: ${{ matrix.arch }}
@@ -40,13 +41,14 @@ jobs:
             -o "dist/$RECIPE-$ARCH" .
 
       - name: T01 build acceptance
+        id: acceptance
         env:
           RECIPE: ${{ matrix.recipe }}
           ARCH: ${{ matrix.arch }}
         run: |
           set -o pipefail
           sh "recipes/$RECIPE/check.sh" \
-            "dist/$RECIPE-$ARCH/node_exporter" "$ARCH" \
+            "dist/$RECIPE-$ARCH/node_exporter" "$ARCH" 2>&1 \
             | tee "dist/$RECIPE-$ARCH/T01.log"
 
       - name: Prepare artifact
@@ -63,4 +65,22 @@ jobs:
         with:
           name: ${{ matrix.recipe }}-${{ matrix.arch }}
           path: dist/${{ matrix.recipe }}-${{ matrix.arch }}/
+          if-no-files-found: error
+
+      - name: Prepare rejected ARMv5 candidate for diagnosis
+        if: failure() && matrix.arch == 'armv5' && steps.compile.outcome == 'success' && steps.acceptance.outcome == 'failure'
+        env:
+          RECIPE: ${{ matrix.recipe }}
+        run: |
+          cd "dist/$RECIPE-armv5"
+          cp ../../LICENSE LICENSE
+          printf '%s\n' 'T01 FAILED - diagnostic candidate only, not admitted for deployment.' > NOT-ADMITTED.txt
+          sha256sum node_exporter LICENSE > checksums.txt
+
+      - name: Upload rejected ARMv5 diagnostic artifact
+        if: failure() && matrix.arch == 'armv5' && steps.compile.outcome == 'success' && steps.acceptance.outcome == 'failure'
+        uses: actions/upload-artifact@v7
+        with:
+          name: ${{ matrix.recipe }}-armv5-REJECTED-diagnostics
+          path: dist/${{ matrix.recipe }}-armv5/
           if-no-files-found: error

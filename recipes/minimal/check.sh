@@ -23,6 +23,7 @@ printf '%s\n' "$header" | grep -Eq 'Data:.*little endian'
 printf '%s\n' "$header" | grep -Eq "Machine:[[:space:]]+$expected[[:space:]]*$"
 printf '%s\n' "$header" | grep -Eq 'Type:[[:space:]]+(EXEC|DYN)'
 
+attr_failed=0
 if [ "$arch" = armv5 ]; then
     echo "[T01.ARMv5] EABI and floating-point ABI"
     printf '%s\n' "$header" | grep -Eq 'Flags:.*Version5 EABI'
@@ -31,9 +32,17 @@ if [ "$arch" = armv5 ]; then
     echo "[T01.ARMv5] ARM build attributes"
     attrs=$(readelf -A "$binary")
     printf '%s\n' "$attrs"
-    printf '%s\n' "$attrs" | grep -Eq 'Tag_CPU_arch:[[:space:]]+v5TE[[:space:]]*$'
+    if ! printf '%s\n' "$attrs" | grep -Eq 'Tag_CPU_arch:[[:space:]]+v5TE[[:space:]]*$'; then
+        echo "[FAIL] CPU attribute is not exactly ARMv5TE" >&2
+        attr_failed=1
+    fi
+    if printf '%s\n' "$attrs" | grep -Eq 'Tag_THUMB_ISA_use:.*Thumb-2'; then
+        echo "[FAIL] Thumb-2 attribute requires investigation" >&2
+        attr_failed=1
+    fi
     if printf '%s\n' "$attrs" | grep -Eq 'Tag_ABI_VFP_args:.*VFP registers|Tag_FP_arch:'; then
-        echo "Unexpected hardware floating-point attributes" >&2; exit 1
+        echo "[FAIL] Unexpected hardware floating-point attributes" >&2
+        attr_failed=1
     fi
 fi
 
@@ -52,4 +61,8 @@ if printf '%s\n' "$dynamic" | grep -Fq '(NEEDED)'; then
 fi
 
 wc -c "$binary"
+if [ "$attr_failed" -ne 0 ]; then
+    echo "[FAIL] T01.ARMv5: candidate not admitted" >&2
+    exit 1
+fi
 echo "[PASS] T01: $arch $elf_class, no interpreter or DT_NEEDED"

@@ -22,7 +22,7 @@ RUN case "$RECIPE" in ''|*[!a-zA-Z0-9_-]*) exit 1 ;; esac && \
     test -x /out/node_exporter
 
 FROM scratch AS binary
-COPY --from=builder /out/node_exporter /node_exporter
+COPY --from=builder /out/ /
 
 FROM scratch
 COPY --from=binary /node_exporter /node_exporter
